@@ -90,20 +90,23 @@ target_compile_definitions(main PRIVATE
 pico_add_extra_outputs(main)
 
 # ============================================================================
-# Standalone test for 74HC165 input shift register
+# Standalone test for 74HC165 input shift register (optional — built only
+# when the source file is present)
 # ============================================================================
-add_executable(test_165
-    test_165.cpp
-)
+if(EXISTS ${CMAKE_CURRENT_LIST_DIR}/test_165.cpp)
+    add_executable(test_165
+        test_165.cpp
+    )
 
-target_include_directories(test_165 PRIVATE ${CMAKE_CURRENT_LIST_DIR})
+    target_include_directories(test_165 PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 
-target_link_libraries(test_165
-    pico_stdlib
-    hardware_spi
-    hardware_gpio
-)
+    target_link_libraries(test_165
+        pico_stdlib
+        hardware_spi
+        hardware_gpio
+    )
 
-pico_enable_stdio_usb(test_165 1)
-pico_enable_stdio_uart(test_165 0)
-pico_add_extra_outputs(test_165)
+    pico_enable_stdio_usb(test_165 1)
+    pico_enable_stdio_uart(test_165 0)
+    pico_add_extra_outputs(test_165)
+endif()

@@ -116,6 +116,9 @@ struct SplitFlapDigit {
     bool     cooling;                  ///< Move paused for thermal cooldown
     int32_t  resume_target_step;       ///< Stepper target to resume after cooling
 
+    // --- Move watchdog ---
+    uint32_t move_deadline_ms;         ///< A move still running past this time => ERROR
+
     // --- Index in digits array ---
     uint8_t  digit_index;              ///< Index of this digit (0-based)
 };

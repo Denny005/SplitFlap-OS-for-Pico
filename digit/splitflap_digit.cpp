@@ -110,6 +110,10 @@ static void update_motor_guard(SplitFlapDigit* digit, uint32_t now_ms) {
 
     if (running) digit->total_run_ms += dt;
 
+    // A thermal pause is legitimate stillness — don't let it eat the
+    // move watchdog budget
+    if (digit->cooling) digit->move_deadline_ms += dt;
+
     if (guard->max_run_s == 0) {
         // Guard disabled — make sure a previously cooling digit resumes
         if (digit->cooling) {
@@ -220,6 +224,7 @@ void digit_init(SplitFlapDigit* digit, const DigitConfig* cfg,
     digit->guard_update_ms = to_ms_since_boot(get_absolute_time());
     digit->cooling = false;
     digit->resume_target_step = 0;
+    digit->move_deadline_ms = 0;
 
     // Configure stepper driver
     digit->stepper.motor_bit_offset = motor_bit_offset;
@@ -277,6 +282,15 @@ void digit_move_to_flap_ex(SplitFlapDigit* digit, int flap_index, uint8_t extra_
     digit->state = DIGIT_MOVING;
     digit->delay_active = false;
     digit->pending_extra_revs = 0;
+
+    // Move watchdog: a healthy move finishes near the kinematic estimate.
+    // 3x + 5 s covers hall-sync corrections and loop jitter; a jammed drum
+    // (slip endlessly re-extending the move) trips it and errors out.
+    // The deadline is pushed forward while the thermal guard pauses the move.
+    uint32_t est_ms = stepper_estimate_time_ms(&digit->stepper,
+                                               digit->stepper.total_steps);
+    digit->move_deadline_ms = to_ms_since_boot(get_absolute_time())
+                              + est_ms * 3u + 5000u;
 }
 
 bool digit_step_next(SplitFlapDigit* digit) {
@@ -401,6 +415,22 @@ void digit_update(SplitFlapDigit* digit) {
             // Thermal cooldown — the move is parked (coils off) until the
             // guard resumes it; nothing to step meanwhile
             if (digit->cooling) break;
+
+            // Move watchdog — a move that runs way past its kinematic
+            // estimate means the drum is jammed or slipping so badly the
+            // hall sync keeps re-extending it. Stop instead of grinding
+            // (and heating) the motor forever; recalibration clears ERROR.
+            if (digit->state == DIGIT_MOVING &&
+                (int32_t)(now_ms - digit->move_deadline_ms) > 0) {
+                printf("[DIGIT %d] ERROR: move timed out (target '%s', "
+                       "%ld steps left) — jammed or slipping\n",
+                       digit->digit_index, digit->target_char,
+                       (long)stepper_remaining_steps(&digit->stepper));
+                digit->stepper.state = STEPPER_IDLE;
+                stepper_disable_coils(&digit->stepper);
+                digit->state = DIGIT_ERROR;
+                break;
+            }
 
             // Stepper driver handles movement
             stepper_update(&digit->stepper);
