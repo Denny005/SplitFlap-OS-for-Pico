@@ -85,6 +85,16 @@ extern "C" {
 /** Jedna ohlašovaná služba (_http) */
 #define MDNS_MAX_SERVICES           1
 
+/**
+ * Pool sys_timeout záznamů. Výchozí vzorec LWIP_NUM_SYS_TIMEOUT_INTERNAL
+ * NEZAPOČÍTÁVÁ mDNS responder — ten si při probe/announce a odložených
+ * odpovědích alokuje několik timeoutů dynamicky. Bez rezervy se pool
+ * vyčerpá a první další alokace (např. DNS timer NTP klienta) spadne na
+ * "sys_timeout: timeout != NULL, pool MEMP_SYS_TIMEOUT is empty".
+ * Jeden záznam má ~16 B, rezerva je levná.
+ */
+#define MEMP_NUM_SYS_TIMEOUT        (LWIP_NUM_SYS_TIMEOUT_INTERNAL + 8)
+
 // ============================================================================
 // --- MQTT PODPORA ---
 // ============================================================================
