@@ -1,0 +1,8 @@
+# Build outputs (cmake build trees per board)
+build/
+build-picow/
+
+# Editor/IDE
+.vscode/
+.idea/
+*.swp
