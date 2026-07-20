@@ -1,32 +1,32 @@
 /**
  * @file lwipopts.h
- * @brief Konfigurace lwIP síťového stacku pro Split-Flap displej.
+ * @brief lwIP network stack configuration for the Split-Flap display.
  *
- * Tento soubor definuje parametry lwIP stacku specifické pro
- * Raspberry Pi Pico 2 W. Nastavení je optimalizováno pro:
+ * This file defines the lwIP stack parameters specific to the
+ * Raspberry Pi Pico 2 W. The settings are optimized for:
  * - HTTP server (Web UI, REST API)
- * - UDP server (příjem příkazů)
- * - MQTT klient (IoT integrace)
- * - NTP klient (synchronizace času)
- * - DNS resolver (pro MQTT a NTP)
+ * - UDP server (command reception)
+ * - MQTT client (IoT integration)
+ * - NTP client (time synchronization)
+ * - DNS resolver (for MQTT and NTP)
  *
- * @note lwIP běží v "NO_SYS" režimu (bez operačního systému).
- *       Veškeré síťové operace jsou callback-based a non-blocking.
+ * @note lwIP runs in "NO_SYS" mode (no operating system).
+ *       All network operations are callback-based and non-blocking.
  *
- * @warning Zvětšení bufferů (MEM_SIZE, PBUF_POOL_SIZE) přímo
- *          ovlivňuje spotřebu RAM. Pico 2 W má 520 KB SRAM.
+ * @warning Increasing the buffers (MEM_SIZE, PBUF_POOL_SIZE) directly
+ *          affects RAM usage. The Pico 2 W has 520 KB of SRAM.
  */
 
 #ifndef _LWIPOPTS_H
 #define _LWIPOPTS_H
 
-// Podpora pro C++
+// C++ support
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 // ============================================================================
-// --- ZÁKLADNÍ NASTAVENÍ (bez externího OS) ---
+// --- BASE SETTINGS (no external OS) ---
 // ============================================================================
 
 /** Bare-metal mode — no operating system */
@@ -35,131 +35,132 @@ extern "C" {
 #define LWIP_SOCKET                 0
 #define LWIP_NETCONN                0
 
-/** Optimalizace: jeden pbuf na odchozí paket */
+/** Optimization: a single pbuf per outgoing packet */
 #define LWIP_NETIF_TX_SINGLE_PBUF   1
 
 // ============================================================================
-// --- POVOLENÉ PROTOKOLY ---
+// --- ENABLED PROTOCOLS ---
 // ============================================================================
 
-/** IPv4 — základní síťový protokol */
+/** IPv4 — base network protocol */
 #define LWIP_IPV4                   1
 
-/** TCP — pro HTTP server */
+/** TCP — for the HTTP server */
 #define LWIP_TCP                    1
 
-/** ICMP — pro ping (diagnostika) */
+/** ICMP — for ping (diagnostics) */
 #define LWIP_ICMP                   1
 
-/** UDP — pro NTP klient a UDP server */
+/** UDP — for the NTP client and UDP server */
 #define LWIP_UDP                    1
 
-/** DHCP — automatické získání IP adresy */
+/** DHCP — automatic IP address acquisition */
 #define LWIP_DHCP                   1
 
-/** ARP — překlad IP na MAC adresu */
+/** ARP — IP to MAC address resolution */
 #define LWIP_ARP                    1
 
-/** Ethernet — pro WiFi rozhraní */
+/** Ethernet — for the WiFi interface */
 #define LWIP_ETHERNET               1
 
-/** DNS — pro MQTT broker a NTP server resolve */
+/** DNS — to resolve the MQTT broker and NTP server */
 #define LWIP_DNS                    1
 
-/** Počet DNS serverů (1 = od DHCP, 1 = záložní) */
+/** Number of DNS servers (1 from DHCP + 1 fallback) */
 #define DNS_MAX_SERVERS             2
 
 // ============================================================================
 // --- mDNS (splitflap.local) ---
 // ============================================================================
 
-/** mDNS responder — zařízení je dostupné jako http://splitflap.local */
+/** mDNS responder — the device is reachable as http://splitflap.local */
 #define LWIP_MDNS_RESPONDER         1
 
-/** IGMP je nutné pro multicast (mDNS běží na 224.0.0.251) */
+/** IGMP is required for multicast (mDNS runs on 224.0.0.251) */
 #define LWIP_IGMP                   1
 
-/** mDNS vyžaduje rozšířený netif status callback */
+/** mDNS requires the extended netif status callback */
 #define LWIP_NETIF_EXT_STATUS_CALLBACK 1
 
-/** Jedna ohlašovaná služba (_http) */
+/** One advertised service (_http) */
 #define MDNS_MAX_SERVICES           1
 
 /**
- * Pool sys_timeout záznamů. Výchozí vzorec LWIP_NUM_SYS_TIMEOUT_INTERNAL
- * NEZAPOČÍTÁVÁ mDNS responder — ten si při probe/announce a odložených
- * odpovědích alokuje několik timeoutů dynamicky. Bez rezervy se pool
- * vyčerpá a první další alokace (např. DNS timer NTP klienta) spadne na
+ * Pool of sys_timeout entries. The default LWIP_NUM_SYS_TIMEOUT_INTERNAL
+ * formula does NOT account for the mDNS responder — it allocates several
+ * timeouts dynamically during probe/announce and for delayed responses.
+ * Without headroom the pool runs dry and the next allocation (e.g. the
+ * NTP client's DNS timer) panics with
  * "sys_timeout: timeout != NULL, pool MEMP_SYS_TIMEOUT is empty".
- * Jeden záznam má ~16 B, rezerva je levná.
+ * One entry is ~16 B, so the headroom is cheap.
  */
 #define MEMP_NUM_SYS_TIMEOUT        (LWIP_NUM_SYS_TIMEOUT_INTERNAL + 8)
 
 // ============================================================================
-// --- MQTT PODPORA ---
+// --- MQTT SUPPORT ---
 // ============================================================================
 
-/** Povolit vestavěný MQTT klient (lwip/apps/mqtt) */
+/** Enable the built-in MQTT client (lwip/apps/mqtt) */
 #define LWIP_MQTT                   1
 
-/** Maximální velikost MQTT zprávy (HA discovery payload je ~400 B) */
+/** Maximum outgoing MQTT message size (HA discovery payload is ~400 B) */
 #define MQTT_OUTPUT_RINGBUF_SIZE    1024
 
-/** Maximální velikost přijaté MQTT zprávy */
+/** Maximum received MQTT message size */
 #define MQTT_VAR_HEADER_BUFFER_LEN  128
 
 // ============================================================================
-// --- PAMĚŤOVÉ NASTAVENÍ ---
+// --- MEMORY SETTINGS ---
 // ============================================================================
 
-/** Zarovnání paměti na 4 bajty (ARM architektura) */
+/** 4-byte memory alignment (ARM architecture) */
 #define MEM_ALIGNMENT               4
 
-/** Velikost heap paměti pro lwIP [bajty] */
+/** lwIP heap size [bytes] */
 #define MEM_SIZE                    8000
 
-/** Maximální počet TCP segmentů v odchozí frontě */
+/** Maximum number of TCP segments in the outgoing queue */
 #define MEMP_NUM_TCP_SEG            32
 
-/** Maximální počet ARP záznamů ve frontě */
+/** Maximum number of queued ARP entries */
 #define MEMP_NUM_ARP_QUEUE          10
 
-/** Počet pbuf bufferů v pool (pro příjem dat) */
+/** Number of pbuf buffers in the pool (for incoming data) */
 #define PBUF_POOL_SIZE              24
 
-/** Maximální počet ARP tabulkových záznamů */
+/** Maximum number of ARP table entries */
 #define LWIP_ARP_NUM_ENTRIES        10
 
-/** Počet klientských dat na síťové rozhraní (+1 pro mDNS responder) */
+/** Client-data slots per network interface (+1 for the mDNS responder) */
 #define LWIP_NUM_NETIF_CLIENT_DATA  2
 
 // ============================================================================
-// --- TCP PARAMETRY ---
+// --- TCP PARAMETERS ---
 // ============================================================================
 
-/** Maximum Segment Size — standardní Ethernet MTU */
+/** Maximum Segment Size — standard Ethernet MTU */
 #define TCP_MSS                     1460
 
-/** TCP okno příjmu (velikost bufferu pro příchozí data) */
+/** TCP receive window (buffer size for incoming data) */
 #define TCP_WND                     (8 * TCP_MSS)
 
-/** TCP odesílací buffer */
+/** TCP send buffer */
 #define TCP_SND_BUF                 (8 * TCP_MSS)
 
-/** TCP odesílací fronta (počet segmentů) */
+/** TCP send queue (number of segments) */
 #define TCP_SND_QUEUELEN            ((4 * (TCP_SND_BUF) + (TCP_MSS - 1)) / (TCP_MSS))
 
-/** Maximální počet současných TCP spojení */
+/** Maximum number of simultaneous TCP connections */
 #define MEMP_NUM_TCP_PCB            8
 
-/** Maximální počet naslouchajících TCP socketů */
+/** Maximum number of listening TCP sockets */
 #define MEMP_NUM_TCP_PCB_LISTEN     4
 
 // ============================================================================
-// --- UDP PARAMETRY ---
+// --- UDP PARAMETERS ---
 // ============================================================================
 
-/** Maximální počet současných UDP socketů (+2 pro mDNS/IGMP) */
+/** Maximum number of simultaneous UDP sockets (+2 for mDNS/IGMP) */
 #define MEMP_NUM_UDP_PCB            8
 
 #ifdef __cplusplus

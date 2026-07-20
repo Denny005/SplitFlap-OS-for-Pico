@@ -42,6 +42,7 @@
 #include "pico/bootrom.h"
 #include "hardware/watchdog.h"
 #include "lwip/tcp.h"
+#include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
@@ -388,11 +389,35 @@ static const char* find_body(const char* request) {
 // ============================================================================
 
 /**
+ * @brief snprintf-style append that clamps the position to the buffer.
+ *
+ * A plain `pos += snprintf(...)` pattern lets a truncated write push pos
+ * past the buffer size — the next call's size argument then goes negative
+ * and, converted to size_t, unbounded. This helper caps pos at cap - 1.
+ *
+ * @return New position in the buffer (≤ cap - 1)
+ */
+static int json_cat(char* buf, int pos, int cap, const char* fmt, ...)
+    __attribute__((format(printf, 4, 5)));
+
+static int json_cat(char* buf, int pos, int cap, const char* fmt, ...) {
+    if (pos < 0 || pos >= cap) return cap - 1;
+    va_list args;
+    va_start(args, fmt);
+    int written = vsnprintf(buf + pos, cap - pos, fmt, args);
+    va_end(args);
+    if (written > 0) pos += written;
+    if (pos > cap - 1) pos = cap - 1;
+    return pos;
+}
+
+/**
  * @brief Appends a JSON-escaped string (UTF-8 passes through).
  *
  * @return New position in the buffer
  */
 static int json_append_escaped(char* json, int pos, int buf_size, const char* str) {
+    if (pos < 0 || pos > buf_size - 1) return buf_size - 1;
     for (int i = 0; str[i] && pos < buf_size - 3; i++) {
         unsigned char c = (unsigned char)str[i];
         if (c == '"' || c == '\\') json[pos++] = '\\';
@@ -409,7 +434,7 @@ static void handle_api_status(struct tcp_pcb* tpcb, HttpConnection* conn) {
     int16_t score_l, score_r;
     show_controller_get_score(&score_l, &score_r);
 
-    pos += snprintf(json + pos, sizeof(json) - pos,
+    pos = json_cat(json, pos, sizeof(json),
         "{\"fw\":\"%s\",\"build\":\"%s\",\"reset\":\"%s\","
         "\"wifi_state\":%d,\"ip\":\"%s\",\"ntp_synced\":%s,"
         "\"score\":[%d,%d],\"active_screen\":%d,\"current_text\":\"",
@@ -423,25 +448,25 @@ static void handle_api_status(struct tcp_pcb* tpcb, HttpConnection* conn) {
     pos = json_append_escaped(json, pos, sizeof(json), show_controller_get_current_text());
 
     // Show stack, bottom → top (last entry = active show)
-    pos += snprintf(json + pos, sizeof(json) - pos, "\",\"shows\":[");
+    pos = json_cat(json, pos, sizeof(json), "\",\"shows\":[");
     uint8_t stack_size = show_controller_stack_size();
     for (uint8_t i = 0; i < stack_size && pos < (int)sizeof(json) - 128; i++) {
         const Show* s = show_controller_stack_at(i);
         if (!s) break;
-        pos += snprintf(json + pos, sizeof(json) - pos, "%s{\"name\":\"", i > 0 ? "," : "");
+        pos = json_cat(json, pos, sizeof(json), "%s{\"name\":\"", i > 0 ? "," : "");
         pos = json_append_escaped(json, pos, sizeof(json), s->name);
-        pos += snprintf(json + pos, sizeof(json) - pos,
+        pos = json_cat(json, pos, sizeof(json),
             "\",\"lifetime\":%d,\"duration\":%u,\"rotations\":%d,\"screens\":%d}",
             (int)s->lifetime, (unsigned)s->duration_s, s->rotations, s->num_screens);
     }
 
-    pos += snprintf(json + pos, sizeof(json) - pos,
+    pos = json_cat(json, pos, sizeof(json),
         "],\"num_digits\":%d,\"digits\":[", g_num_active_digits);
 
     for (int i = 0; i < g_num_active_digits && pos < (int)sizeof(json) - 192; i++) {
-        pos += snprintf(json + pos, sizeof(json) - pos, "%s{\"char\":\"", i > 0 ? "," : "");
+        pos = json_cat(json, pos, sizeof(json), "%s{\"char\":\"", i > 0 ? "," : "");
         pos = json_append_escaped(json, pos, sizeof(json), g_all_digits[i].current_char);
-        pos += snprintf(json + pos, sizeof(json) - pos, "\",\"target\":\"");
+        pos = json_cat(json, pos, sizeof(json), "\",\"target\":\"");
         pos = json_append_escaped(json, pos, sizeof(json), g_all_digits[i].target_char);
         // Motor guard diagnostics: total run time, heat bucket fill,
         // cooldown flag, and accumulated hall-sync corrections (slip)
@@ -452,7 +477,7 @@ static void handle_api_status(struct tcp_pcb* tpcb, HttpConnection* conn) {
                              ((float)guard->max_run_s * 10.0f)); // ms → %
             if (heat_pct > 100) heat_pct = 100;
         }
-        pos += snprintf(json + pos, sizeof(json) - pos,
+        pos = json_cat(json, pos, sizeof(json),
             "\",\"state\":%d,\"flap\":%d,\"run_s\":%u,\"heat\":%d,"
             "\"cooling\":%s,\"slip\":%u}",
             (int)g_all_digits[i].state,
@@ -463,7 +488,7 @@ static void handle_api_status(struct tcp_pcb* tpcb, HttpConnection* conn) {
             (unsigned)g_all_digits[i].stepper.slip_steps_accum);
     }
 
-    pos += snprintf(json + pos, sizeof(json) - pos, "]}");
+    pos = json_cat(json, pos, sizeof(json), "]}");
     send_json(tpcb, conn, 200, json);
 }
 
@@ -532,30 +557,30 @@ static void handle_api_shows(struct tcp_pcb* tpcb, HttpConnection* conn) {
     const int cap = (int)sizeof(conn->response_buf);
     int pos = 0;
 
-    pos += snprintf(json + pos, cap - pos, "{\"active_screen\":%d,\"shows\":[",
-                    (int)show_controller_active_screen());
+    pos = json_cat(json, pos, cap, "{\"active_screen\":%d,\"shows\":[",
+                   (int)show_controller_active_screen());
 
     uint8_t stack_size = show_controller_stack_size();
     for (uint8_t i = 0; i < stack_size && pos < cap - 256; i++) {
         const Show* s = show_controller_stack_at(i);
         if (!s) break;
-        pos += snprintf(json + pos, cap - pos, "%s{\"name\":\"", i > 0 ? "," : "");
+        pos = json_cat(json, pos, cap, "%s{\"name\":\"", i > 0 ? "," : "");
         pos = json_append_escaped(json, pos, cap, s->name);
-        pos += snprintf(json + pos, cap - pos,
+        pos = json_cat(json, pos, cap,
             "\",\"lifetime\":%d,\"duration\":%u,\"rotations\":%d,\"screens\":[",
             (int)s->lifetime, (unsigned)s->duration_s, s->rotations);
-        for (int j = 0; j < s->num_screens && pos < cap - 192; j++) {
+        for (int j = 0; j < s->num_screens && pos < cap - 256; j++) {
             const ShowScreen* sc = &s->screens[j];
-            pos += snprintf(json + pos, cap - pos,
+            pos = json_cat(json, pos, cap,
                 "%s{\"type\":%d,\"dur\":%d,\"anim\":%d,\"cdend\":%d,\"target\":%u,\"text\":\"",
                 j > 0 ? "," : "", (int)sc->type, sc->duration_s, sc->anim_mode,
                 sc->countdown_end, (unsigned)sc->target_epoch);
             pos = json_append_escaped(json, pos, cap, sc->text);
-            pos += snprintf(json + pos, cap - pos, "\"}");
+            pos = json_cat(json, pos, cap, "\"}");
         }
-        pos += snprintf(json + pos, cap - pos, "]}");
+        pos = json_cat(json, pos, cap, "]}");
     }
-    pos += snprintf(json + pos, cap - pos, "]}");
+    pos = json_cat(json, pos, cap, "]}");
 
     prepare_response(tpcb, conn, 200, "application/json", json, pos, true);
 }

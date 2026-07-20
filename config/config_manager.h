@@ -44,7 +44,7 @@
  *  still fit. */
 #define CHARSET_MAX_BYTES       192
 
-/** Maximum bytes of display/weather text (including terminator).
+/** Maximum bytes of display text (including terminator).
  *  16 digits × 4-byte UTF-8 code points fits. */
 #define MAX_TEXT_LEN            72
 
@@ -57,12 +57,9 @@
 /** Magic number to verify valid saved configuration */
 #define CONFIG_MAGIC            0x53464C50  // "SFLP" — SplitFLaP
 
-/** Configuration format version. Version 2 (per-digit charsets, num_flaps),
- *  version 3 (display modes, weather/cycle), version 4 (5 animation modes)
- *  and version 5 (no motor guard/scheduler/quiet hours) configs are
- *  migrated automatically on first boot. v6 only APPENDS fields to
- *  SystemConfig, so a v5 config is a byte-identical prefix. */
-#define CONFIG_VERSION          6
+/** Configuration format version. Bump when the SystemConfig layout changes
+ *  incompatibly; a mismatched version falls back to factory defaults. */
+#define CONFIG_VERSION          1
 
 /** Factory default character set — standard split-flap alphabet */
 #define DEFAULT_CHARSET " ABCDEFGHIJKLMNOPQRSTUVWXYZ$&#0123456789:.-?!"
@@ -571,8 +568,6 @@ struct SystemConfig {
     uint8_t         coil_sequence[MAX_COIL_PHASES]; ///< Coil sequence
     uint8_t         coil_phases;            ///< Number of phases (4 = full step, 8 = half step)
 
-    // --- v6 additions — ONLY APPEND here so older configs stay a valid
-    // binary prefix (the v5→v6 migration relies on it) ---
     MotorGuardConfig motor_guard;           ///< Thermal + power protection
     QuietHoursConfig quiet;                 ///< No-flapping time window
     SchedulerConfig  scheduler;             ///< Cron-style scheduled commands

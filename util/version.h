@@ -13,7 +13,7 @@
 #define VERSION_H
 
 /** Human-readable firmware version */
-#define FW_VERSION "0.4.0"
+#define FW_VERSION "1.0.0"
 
 /** Build timestamp, filled by the compiler */
 #define FW_BUILD_DATE __DATE__ " " __TIME__

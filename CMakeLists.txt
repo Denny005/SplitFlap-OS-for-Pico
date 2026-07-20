@@ -6,29 +6,29 @@ project(pico2w_splitflap C CXX)
 pico_sdk_init()
 
 # ============================================================================
-# Zdrojové soubory — každý modul ve vlastním adresáři
+# Source files — one directory per module
 # ============================================================================
 add_executable(main
-    # Hlavní vstupní bod
+    # Main entry point
     main.cpp
 
-    # Config Manager — runtime konfigurace + flash persistence
+    # Config Manager — runtime configuration + flash persistence
     config/config_manager.cpp
 
-    # I/O — shift registry (74HC595 výstup, 74HC165 vstup) + USB konzole
+    # I/O — shift registers (74HC595 output, 74HC165 input) + USB console
     io/shift_register.cpp
     io/serial_console.cpp
 
-    # Stepper Driver — plynulá kinematická akcelerace
+    # Stepper Driver — smooth kinematic acceleration
     stepper/stepper_driver.cpp
 
-    # Split-Flap Digit — stavový automat jednoho digitu
+    # Split-Flap Digit — state machine of a single digit
     digit/splitflap_digit.cpp
 
-    # Animation Controller — koordinace pohybu digitů
+    # Animation Controller — coordinates digit motion
     animation/animation_controller.cpp
 
-    # Show Controller — zásobník show a jejich screenů + plánovač
+    # Show Controller — stack of shows and their screens + scheduler
     display/show_controller.cpp
     display/scheduler.cpp
 
@@ -41,12 +41,12 @@ add_executable(main
     network/protocol_manager.cpp
     network/show_request.cpp
 
-    # Web UI — generátor HTML/CSS/JS
+    # Web UI — HTML/CSS/JS generator
     web/web_ui.cpp
 )
 
 # ============================================================================
-# Include directories — umožní #include "modul/soubor.h"
+# Include directories — allow #include "module/file.h"
 # ============================================================================
 target_include_directories(main PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
@@ -61,52 +61,30 @@ target_include_directories(main PRIVATE
 )
 
 # ============================================================================
-# Linkované knihovny
+# Linked libraries
 # ============================================================================
 target_link_libraries(main
-    pico_stdlib                             # Základní Pico SDK (GPIO, timer, stdio)
+    pico_stdlib                             # Base Pico SDK (GPIO, timer, stdio)
     pico_cyw43_arch_lwip_threadsafe_background  # WiFi + lwIP (bare-metal, background IRQ)
-    hardware_flash                          # Flash operace (pro config persistence)
-    hardware_spi                            # SPI peripheral (pro shift registry)
-    hardware_sync                           # Synchronizační primitiva (disable IRQ)
-    hardware_watchdog                       # Watchdog timer (pro reboot)
-    pico_lwip_mqtt                          # lwIP MQTT klient
+    hardware_flash                          # Flash operations (config persistence)
+    hardware_spi                            # SPI peripheral (shift registers)
+    hardware_sync                           # Synchronization primitives (disable IRQ)
+    hardware_watchdog                       # Watchdog timer (reboot)
+    pico_lwip_mqtt                          # lwIP MQTT client
     pico_lwip_mdns                          # mDNS responder (splitflap.local)
     pico_bootrom                            # reset_usb_boot (firmware update)
 )
 
 # ============================================================================
-# Výstupní konfigurace
+# Output configuration
 # ============================================================================
-pico_enable_stdio_usb(main 1)    # USB sériová konzole zapnuta
-pico_enable_stdio_uart(main 0)   # UART konzole vypnuta
+pico_enable_stdio_usb(main 1)    # USB serial console enabled
+pico_enable_stdio_uart(main 0)   # UART console disabled
 
 # Prevent Pico from freezing when USB terminal disconnects or buffer fills up
 target_compile_definitions(main PRIVATE
     PICO_STDIO_USB_STDOUT_TIMEOUT_US=10000
 )
 
-# Generovat UF2 soubor pro nahrání přes BOOTSEL
+# Generate the UF2 file for flashing via BOOTSEL
 pico_add_extra_outputs(main)
-
-# ============================================================================
-# Standalone test for 74HC165 input shift register (optional — built only
-# when the source file is present)
-# ============================================================================
-if(EXISTS ${CMAKE_CURRENT_LIST_DIR}/test_165.cpp)
-    add_executable(test_165
-        test_165.cpp
-    )
-
-    target_include_directories(test_165 PRIVATE ${CMAKE_CURRENT_LIST_DIR})
-
-    target_link_libraries(test_165
-        pico_stdlib
-        hardware_spi
-        hardware_gpio
-    )
-
-    pico_enable_stdio_usb(test_165 1)
-    pico_enable_stdio_uart(test_165 0)
-    pico_add_extra_outputs(test_165)
-endif()

@@ -24,7 +24,7 @@
  * ## Main Loop
  *
  * Non-blocking loop processes:
- * - Display manager (content to display)
+ * - Show controller (content to display)
  * - Animation controller (digit coordination)
  * - Stepper drivers (motor steps)
  * - Shift registers (I/O operations)

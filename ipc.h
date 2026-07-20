@@ -137,7 +137,7 @@ enum PendingAction : uint32_t {
     ACTION_CALIBRATE     = 1u << 0, ///< Recalibrate all digits
     ACTION_APPLY_MOTION  = 1u << 1, ///< Apply motion config to steppers
     ACTION_APPLY_SPI     = 1u << 2, ///< Apply SPI speed/duplex config
-    ACTION_APPLY_DISPLAY = 1u << 3, ///< Apply display config (mode, clock, cycle)
+    ACTION_APPLY_DISPLAY = 1u << 3, ///< Apply display config (clock settings, boot show)
     ACTION_PROTO_RELOAD  = 1u << 4, ///< Start/stop protocol servers per config
 };
 

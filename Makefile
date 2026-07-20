@@ -7,16 +7,16 @@ build:
 	@cd build && cmake -DPICO_BOARD=pico2_w .. && make -j$(shell nproc)
 
 flash:
-	@echo "Hledam pripojene Pico..."
+	@echo "Looking for a connected Pico..."
 	@PICO_PATH=$$(find /run/media/$(USER)/ -maxdepth 1 -type d \( -name "RP2350" -o -name "RPI-RP2" \) 2>/dev/null | head -n 1); \
 	if [ -n "$$PICO_PATH" ]; then \
-		echo "Nalezen disk na: $$PICO_PATH"; \
+		echo "Found drive at: $$PICO_PATH"; \
 		cp build/main.uf2 "$$PICO_PATH/main.uf2"; \
-		echo "Hotovo! Pico nabootuje novy program."; \
+		echo "Done! The Pico will boot the new program."; \
 	else \
-		echo "CHYBA: Disk Pica nenalezen. Nezapomnel jsi ho pripojit se stisknutym tlacitkem BOOTSEL?"; \
+		echo "ERROR: Pico drive not found. Did you plug it in while holding the BOOTSEL button?"; \
 	fi
 
 clean:
 	@rm -rf build
-	@echo "Build adresar smazan."
+	@echo "Build directory removed."

@@ -57,6 +57,7 @@ static bool g_ntp_synced = false;          ///< Whether time was synchronized
 /** Timing */
 static uint32_t g_last_sync_ms = 0;       ///< Time of last attempt
 static bool g_sync_pending = false;        ///< Waiting for response
+static uint32_t g_last_dns_ms = 0;         ///< Time of last DNS attempt
 
 // ============================================================================
 // --- CALLBACK FUNCTIONS ---
@@ -176,6 +177,7 @@ void ntp_client_init() {
     }
 
     g_last_sync_ms = 0; // Force first synchronization
+    g_last_dns_ms = to_ms_since_boot(get_absolute_time());
 }
 
 void ntp_client_update() {
@@ -184,8 +186,21 @@ void ntp_client_update() {
 
     uint32_t now_ms = to_ms_since_boot(get_absolute_time());
 
-    // If DNS is not resolved yet, wait
-    if (!g_dns_resolved) return;
+    // DNS not resolved yet (initial resolve failed, e.g. the device booted
+    // in AP mode without internet) — retry periodically instead of giving
+    // up until reboot. Runs under the lwIP lock (see protocol_manager).
+    if (!g_dns_resolved) {
+        if ((now_ms - g_last_dns_ms) >= NTP_RETRY_INTERVAL_MS) {
+            g_last_dns_ms = now_ms;
+            err_t err = dns_gethostbyname(NTP_DEFAULT_SERVER, &g_ntp_server_ip,
+                                          ntp_dns_callback, nullptr);
+            if (err == ERR_OK) {
+                g_dns_resolved = true;
+                printf("[NTP] DNS from cache: %s\n", ipaddr_ntoa(&g_ntp_server_ip));
+            }
+        }
+        return;
+    }
 
     // If we are waiting for response and > 5 seconds elapsed, timeout
     if (g_sync_pending && (now_ms - g_last_sync_ms) > 5000) {

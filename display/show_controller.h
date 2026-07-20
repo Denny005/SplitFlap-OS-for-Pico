@@ -2,8 +2,7 @@
  * @file show_controller.h
  * @brief Show-stack controller — decides WHAT the split-flap display shows.
  *
- * Replaces the old mode-based display manager. Content is organized into
- * **shows** living on a **stack**:
+ * Content is organized into **shows** living on a **stack**:
  *
  * - A show has a name, a lifetime, and 1..MAX_SHOW_SCREENS screens.
  * - The show on TOP of the stack is displayed; the ones below wait.

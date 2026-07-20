@@ -1,33 +1,31 @@
 /**
  * @file web_ui.cpp
- * @brief Implementace generátoru webového rozhraní.
+ * @brief Implementation of the web interface generator.
  *
- * HTML/CSS/JS je uloženo jako konstantní řetězce ve flash paměti.
- * Web UI je Single Page Application s navigací přes záložky.
- * Komunikace s Pico přes REST API (fetch).
+ * The HTML/CSS/JS is stored as constant strings in flash memory.
+ * The Web UI is a Single Page Application with tab navigation.
+ * It talks to the Pico via the REST API (fetch).
  *
- * Záložky:
- * - Dashboard: živý přehled stavu, rychlé ovládání
- * - Display: mód zobrazení, statický text, hodiny
- * - Motion & Animation: rychlost, akcelerace + animační mód (globální)
- * - Digits: správa digitů (přidat/odebrat, per-digit nastavení)
- * - Hardware: shift registry, hallovy sondy
- * - Network: WiFi konfigurace
- * - Protocols: HTTP/UDP/MQTT nastavení
- * - System: kalibrace, reboot, factory reset
+ * Tabs:
+ * - Dashboard: live status overview, quick controls, show stack, scoreboard
+ * - Motion & Animation: speed, acceleration + global animation mode
+ * - Digits: digit management (add/remove, per-digit settings)
+ * - Charsets: named character sets assignable to digits
+ * - Hardware: shift registers, hall sensors
+ * - Network: WiFi configuration
+ * - Protocols: HTTP/UDP/MQTT settings
+ * - System: clock, calibration, reboot, factory reset, firmware update
  */
 
 #include "web_ui.h"
-#include <cstdio>
-#include <cstring>
 
 // ============================================================================
-// --- HTML ŠABLONA ---
+// --- HTML TEMPLATE ---
 // ============================================================================
 
 static const char HTML_PAGE[] =
 "<!DOCTYPE html>"
-"<html lang='cs'><head>"
+"<html lang='en'><head>"
 "<meta charset='UTF-8'>"
 "<meta name='viewport' content='width=device-width,initial-scale=1'>"
 "<meta name='theme-color' content='#2563eb'>"
@@ -1077,10 +1075,18 @@ static const char HTML_PAGE[] =
 "let count=(document.querySelectorAll('#digits-list .card').length)+1;"
 "post('/api/config',{num_digits:count})"
 ".then(r=>{if(r&&r.status==='ok'){toast('Digit added (reboot to activate)',1);loadConfig();}});}"
+// Re-indexes the remaining digits so removing a middle digit keeps the
+// settings of the digits after it (the config is count + per-index keys)
 "function removeDigit(idx){"
-"let count=document.querySelectorAll('#digits-list .card').length-1;"
-"post('/api/config',{num_digits:Math.max(0,count)})"
-".then(r=>{if(r&&r.status==='ok'){toast('Digit removed',1);loadConfig();}});}"
+"let cards=[...document.querySelectorAll('#digits-list .card')];"
+"cards.splice(idx,1);"
+"let req={num_digits:cards.length};"
+"cards.forEach((c,i)=>{"
+"req['digit_'+i+'_magnet_offset']=parseInt(c.querySelector('.d-offset').value)||0;"
+"req['digit_'+i+'_steps_per_rev']=parseInt(c.querySelector('.d-steps').value)||2048;"
+"req['digit_'+i+'_charset']=parseInt(c.querySelector('.d-charset').value)||0;});"
+"post('/api/config',req)"
+".then(r=>{if(r&&r.status==='ok'){toast('Digit removed (reboot to apply)',1);loadConfig();}});}"
 
 // --- System Actions ---
 "function calibrate(){post('/api/calibrate',{}).then(r=>{if(r&&r.status==='ok')toast('Calibrating...',1);});}"
@@ -1178,16 +1184,8 @@ static const char HTML_PAGE[] =
 "</body></html>";
 
 // ============================================================================
-// --- WEB UI API — IMPLEMENTACE ---
+// --- WEB UI API — IMPLEMENTATION ---
 // ============================================================================
-
-int web_ui_generate(char* buffer, int buf_len) {
-    int html_len = sizeof(HTML_PAGE) - 1; // Bez null terminátoru
-    int copy_len = (html_len < buf_len - 1) ? html_len : buf_len - 1;
-    memcpy(buffer, HTML_PAGE, copy_len);
-    buffer[copy_len] = '\0';
-    return copy_len;
-}
 
 const char* web_ui_get_html_ptr(int* out_len) {
     if (out_len) {

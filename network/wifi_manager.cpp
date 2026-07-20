@@ -187,11 +187,11 @@ static void dhcp_server_recv(void *arg, struct udp_pcb *pcb, struct pbuf *p,
 
   if (dhcp_type == DHCP_DISCOVER) {
     response_type = DHCP_OFFER;
-    printf("[DHCP] DISCOVER od %02X:%02X:%02X:%02X:%02X:%02X\n", buf[28],
+    printf("[DHCP] DISCOVER from %02X:%02X:%02X:%02X:%02X:%02X\n", buf[28],
            buf[29], buf[30], buf[31], buf[32], buf[33]);
   } else if (dhcp_type == DHCP_REQUEST) {
     response_type = DHCP_ACK;
-    printf("[DHCP] REQUEST od %02X:%02X:%02X:%02X:%02X:%02X\n", buf[28],
+    printf("[DHCP] REQUEST from %02X:%02X:%02X:%02X:%02X:%02X\n", buf[28],
            buf[29], buf[30], buf[31], buf[32], buf[33]);
   } else {
     return; // Ignore other types
@@ -434,7 +434,7 @@ bool wifi_manager_init() {
       }
 
       printf("[WIFI] Attempt %d failed (code %d).%s\n", attempt, result,
-             (attempt < WIFI_MAX_ATTEMPTS) ? " Retrying in 2s..." : "");
+             (attempt < WIFI_MAX_ATTEMPTS) ? " Retrying..." : "");
     }
 
     if (g_wifi_state != WIFI_STATE_CONNECTED) {
